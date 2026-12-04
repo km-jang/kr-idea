@@ -396,6 +396,14 @@ def test_ops_log_merge_keeps_true():
     m2 = ops_log.merge_record({"date": "d", "data_final": True, "data_gen": "A"},
                               {"date": "d", "data_final": False, "data_gen": "B"})
     assert m2["data_final"] is True and m2["data_gen"] == "A"
+    # 12/1 실사고: 예비 점검이 22시간 늦게 돌아 다음 날 마감 수집으로 지난 행을 다시 쓰면서 수집시각을 바꿨다
+    m3 = ops_log.merge_record({"date": "2026-12-01", "data_final": True, "data_gen": "2026-12-01 19:13 KST"},
+                              {"date": "2026-12-01", "data_final": True, "data_gen": "2026-12-02 19:13 KST"})
+    assert m3["data_gen"] == "2026-12-01 19:13 KST"
+    # 옛 행이 마감 전이고 새 행이 마감이면 새 수집시각
+    m4 = ops_log.merge_record({"date": "d", "data_final": False, "data_gen": "A"},
+                              {"date": "d", "data_final": True, "data_gen": "B"})
+    assert m4["data_gen"] == "B"
 
 
 def test_holidays_calendar():
