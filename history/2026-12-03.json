@@ -7253,11 +7253,7 @@
   "failed": 3,
   "etf_skipped": 131,
   "close_bar": "1530",
-  "failed_codes": [
-   "082270",
-   "309710",
-   "182400"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-02 실패분 가격 2종목"
   ],
@@ -40261,8 +40257,8 @@
    "code": "082270",
    "name": "젬백스",
    "market": "KOSDAQ",
-   "price": 12900.0,
-   "change_pct": -9.35,
+   "price": 12960.0,
+   "change_pct": -8.92,
    "mktcap_100m": 5867.0,
    "pbr": 7.27,
    "per": null,

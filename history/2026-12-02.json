@@ -7382,10 +7382,7 @@
   "failed": 4,
   "etf_skipped": 130,
   "close_bar": "1530",
-  "failed_codes": [
-   "001570",
-   "121800"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-01 실패분 가격 4종목"
   ],
