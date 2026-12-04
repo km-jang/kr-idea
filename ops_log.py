@@ -99,8 +99,8 @@ def merge_record(old, new):
         out[k] = bool(old.get(k)) or bool(new.get(k))
     if new.get("recover", "none") == "none" and old.get("recover") in ("ok", "fail"):
         out["recover"] = old["recover"]
-    if old.get("data_final") and not new.get("data_final"):
-        out["data_gen"] = old.get("data_gen", new.get("data_gen"))
+    if old.get("data_final") and old.get("data_gen"):
+        out["data_gen"] = old["data_gen"]   # 처음 마감된 수집 시각을 둔다 (12/1 실사고: 다음 날 수집 시각으로 바뀜)
     return out
 
 
