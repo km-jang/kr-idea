@@ -7512,11 +7512,6 @@
   "close_bar": "1530",
   "failed_codes": [
    "001570",
-   "295310",
-   "309710",
-   "182400",
-   "121800",
-   "348210",
    "377460"
   ],
   "backfill": [
@@ -35710,8 +35705,8 @@
    "code": "295310",
    "name": "에이치브이엠",
    "market": "KOSDAQ",
-   "price": 64100.0,
-   "change_pct": 7.91,
+   "price": 63700.0,
+   "change_pct": 7.24,
    "mktcap_100m": 8269.0,
    "pbr": 5.23,
    "per": 808.86,
@@ -47241,8 +47236,8 @@
    "code": "348210",
    "name": "넥스틴",
    "market": "KOSDAQ",
-   "price": 24200.0,
-   "change_pct": 2.76,
+   "price": 23050.0,
+   "change_pct": -2.12,
    "mktcap_100m": 2535.0,
    "pbr": 1.76,
    "per": null,
