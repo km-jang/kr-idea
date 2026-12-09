@@ -3520,6 +3520,55 @@ def test_mask_secrets_hides_dart_key():
     assert key not in json.dumps(data, ensure_ascii=False)
 
 
+def test_telegram_errors_hide_bot_token():
+    """텔레그램 발송 오류 문구(재시도 안내와 최종 실패 줄)에 봇 토큰이 찍히면 안 된다.
+    requests 예외 문구에는 요청 주소 전체가 들어가므로 /bot<토큰>/ 부분이 그대로 새 수 있다.
+    공개 저장소의 Actions 로그로 나가는 줄이라 가려야 한다 (2026-12-09)."""
+    import io, os, contextlib
+    import notify, closing_scan as cs
+    token = "123456789:AAH-secret_Token0123456789abcdefghijk"
+    msg = (f"HTTPSConnectionPool(host='api.telegram.org', port=443): Max retries exceeded with url: "
+           f"/bot{token}/sendMessage (Caused by timeout)")
+    # 가리기 함수 자체
+    out = notify.mask_bot_token(msg)
+    assert token not in out and "/bot***/sendMessage" in out, out
+    assert notify.mask_bot_token("400 Bad Request: chat not found") == "400 Bad Request: chat not found"
+    assert token not in notify.mask_bot_token(msg, token)   # 주소 모양이 달라도 토큰 값 자체를 가린다
+    assert token not in notify.mask_bot_token(f"token={token}!", token)
+
+    def boom(*a, **k):
+        raise notify.requests.exceptions.ConnectTimeout(msg)
+
+    # notify.send
+    orig_post, orig_sleep = notify.requests.post, notify.time.sleep
+    notify.requests.post, notify.time.sleep = boom, (lambda s: None)
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            assert notify.send(token, "chat", "msg", retries=2) is False
+    finally:
+        notify.requests.post, notify.time.sleep = orig_post, orig_sleep
+    assert "텔레그램 발송 실패" in buf.getvalue() and token not in buf.getvalue(), buf.getvalue()
+
+    # closing_scan.send_telegram
+    saved = {k: os.environ.get(k) for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")}
+    os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"] = token, "chat"
+    orig_post, orig_sleep = cs.requests.post, cs.time.sleep
+    cs.requests.post, cs.time.sleep = boom, (lambda s: None)
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            assert cs.send_telegram("msg", retries=2) is False
+    finally:
+        cs.requests.post, cs.time.sleep = orig_post, orig_sleep
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    assert "텔레그램 발송 실패" in buf.getvalue() and token not in buf.getvalue(), buf.getvalue()
+
+
 if __name__ == "__main__":
     fns =[v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0

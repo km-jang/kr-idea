@@ -64,6 +64,19 @@ def parse_rejected(status, body):
     return status == 400 and "can't parse entities" in (body or "").lower()
 
 
+_BOT_RE = re.compile(r"(/bot)\d+:[A-Za-z0-9_-]+")
+
+
+def mask_bot_token(text, token=None):
+    """오류 문구 속 텔레그램 봇 토큰을 가린다. requests 예외 문구에는 요청 주소 전체가 들어가
+    /bot<토큰>/ 부분이 Actions 로그(공개 저장소)로 샐 수 있어서, 발송 실패 줄을 찍기 전에 거친다.
+    token을 주면 주소 모양이 달라도 그 값 자체를 가린다 (2026-12-09)."""
+    out = _BOT_RE.sub(r"\1***", str(text))
+    if token:
+        out = out.replace(token, "***")
+    return out
+
+
 def tg_post(url, payload, post=None):
     """텔레그램에 한 번 보낸다. HTML 서식을 거부하면 서식을 뺀 보통 글로 그 자리에서 한 번 더 보낸다
     (V7.4, 알파와 같은 대비. 재시도 횟수에 넣지 않는다). 마지막 응답을 돌려준다.
@@ -71,7 +84,7 @@ def tg_post(url, payload, post=None):
     post = post or requests.post
     r = post(url, json=payload, timeout=20)
     if payload.get("parse_mode") and parse_rejected(r.status_code, r.text):
-        print(f"텔레그램이 서식을 거부해 서식을 빼고 다시 보냅니다: {r.status_code} {r.text[:200]}")
+        print(f"텔레그램이 서식을 거부해 서식을 빼고 다시 보냅니다: {r.status_code} {mask_bot_token(r.text[:200])}")
         plain = {k: v for k, v in payload.items() if k != "parse_mode"}
         plain["text"] = plain_text(payload["text"])
         r = post(url, json=plain, timeout=20)
@@ -891,11 +904,11 @@ def send(token, chat_id, text, retries=3, wait_s=4):
                          "disable_web_page_preview": True})
             if r.status_code == 200 and r.json().get("ok"):
                 return True
-            last = f"{r.status_code} {r.text[:300]}"
+            last = mask_bot_token(f"{r.status_code} {r.text[:300]}", token)
             if 400 <= r.status_code < 500 and r.status_code != 429:
                 break  # 토큰/챗ID 오류 등은 재시도해도 소용없음
         except Exception as exc:
-            last = f"{type(exc).__name__}: {exc}"
+            last = mask_bot_token(f"{type(exc).__name__}: {exc}", token)
         if attempt < retries:
             print(f"발송 실패({attempt}/{retries}) - {wait_s}초 후 재시도: {last}")
             time.sleep(wait_s)
