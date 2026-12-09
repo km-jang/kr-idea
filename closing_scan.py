@@ -29,11 +29,12 @@ from pathlib import Path
 import requests
 
 try:   # V7.4: 종목 이름 링크와 서식 거부 대비는 notify와 같은 함수를 쓴다. 못 읽으면 링크 없이 이름만 (스캔은 계속)
-    from notify import stock_link, tg_post
+    from notify import stock_link, tg_post, mask_bot_token
 except Exception as _exc:
     print(f"notify.py를 읽지 못해 종목 링크·서식 거부 대비 없이 보냅니다: {_exc}")
     stock_link = lambda name, code=None, index=None: html.escape(str(name or ""))
     tg_post = lambda url, payload: requests.post(url, json=payload, timeout=20)
+    mask_bot_token = lambda text, token=None: str(text).replace(token, "***") if token else str(text)
 
 KST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
@@ -304,7 +305,7 @@ def send_telegram(text, retries=3, wait_s=4, max_wait=600):
             if r.status_code == 200 and r.json().get("ok"):
                 print("발송 완료")
                 return True
-            last = f"{r.status_code} {r.text[:200]}"
+            last = mask_bot_token(f"{r.status_code} {r.text[:200]}", token)
             if r.status_code == 429:
                 try:
                     wait = retry_after(r.json(), wait_s) or wait_s
@@ -313,7 +314,7 @@ def send_telegram(text, retries=3, wait_s=4, max_wait=600):
             elif 400 <= r.status_code < 500:
                 break                      # 토큰·챗ID 오류는 재시도해도 소용없음
         except Exception as exc:
-            last = f"{type(exc).__name__}: {exc}"
+            last = mask_bot_token(f"{type(exc).__name__}: {exc}", token)
         if attempt >= retries or wait > budget:
             break
         print(f"발송 실패({attempt}/{retries}) - {wait}초 후 재시도: {last}")
