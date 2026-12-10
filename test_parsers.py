@@ -3671,6 +3671,15 @@ def test_perf_readers_count_dup_once():
         assert vm and abs(vm["d1"]["avg"] - round(5 - 10 / 60, 2)) < 0.01, vm
 
 
+def test_report_link_new_address():
+    """리포트 레이더 제목 링크는 새 주소(stock.naver.com/research/company/<nid>)를 쓴다.
+    옛 PC 주소(finance.naver.com/research/company_read.naver)는 지금은 새 주소로 넘겨 주지만
+    네이버 PC 페이지는 언제든 사라질 수 있다 (사고 10 일반화, 2026-12-10)."""
+    html_text = (Path(__file__).parent / "index.html").read_text(encoding="utf-8")
+    assert "finance.naver.com/research/company_read" not in html_text
+    assert "https://stock.naver.com/research/company/${esc(r.nid)}" in html_text
+
+
 if __name__ == "__main__":
     fns =[v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
