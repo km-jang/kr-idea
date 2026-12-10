@@ -161,10 +161,15 @@ def get_text(url, retries=3, delay=1.0, encoding=None):
 # ---------------------------------------------------------------------------
 
 def fetch_universe(kospi_n=None, kosdaq_n=None):
-    """네이버 모바일 API에서 시총 상위 종목 목록. 실패 시 데스크톱 페이지 폴백."""
+    """네이버 모바일 API에서 시총 상위 종목 목록. 실패 시 데스크톱 페이지 폴백.
+    같은 종목번호는 처음 받은 한 번만 둔다. 페이지 경계 종목이 앞 페이지 끝과 다음 페이지
+    첫 줄에 두 번 오는 날이 있었다 (2026-10-06~12-09 history 7일, 모두 99·100, 199·200,
+    299·300번째 자리, 두 줄 값은 같음. API가 왜 겹쳐 주는지는 확인 못 함).
+    빈자리는 다음 순위로 채워 개수는 그대로다."""
     kospi_n = kospi_n or CONFIG["kospi_n"]
     kosdaq_n = kosdaq_n or CONFIG["kosdaq_n"]
     stocks = []
+    seen = set()
     for market, want in (("KOSPI", kospi_n), ("KOSDAQ", kosdaq_n)):
         got = 0
         for page in range(1, (want // 100) + 2):
@@ -181,7 +186,8 @@ def fetch_universe(kospi_n=None, kosdaq_n=None):
                 break
             for it in items:
                 s = parse_market_value_item(it, market)
-                if s:
+                if s and s["code"] not in seen:
+                    seen.add(s["code"])
                     stocks.append(s)
                     got += 1
                     if got >= want:
@@ -189,7 +195,10 @@ def fetch_universe(kospi_n=None, kosdaq_n=None):
             time.sleep(REQUEST_DELAY)
         if got == 0:
             # 폴백: 데스크톱 시가총액 페이지 크롤링
-            stocks.extend(fetch_universe_fallback(market, want))
+            for s in fetch_universe_fallback(market, want):
+                if s["code"] not in seen:
+                    seen.add(s["code"])
+                    stocks.append(s)
     return stocks
 
 
