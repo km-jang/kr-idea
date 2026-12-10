@@ -2285,7 +2285,7 @@ function reportsBox(d){
     <span class="qn" data-c="${r.code}" data-n="${esc(r.name)}" style="font-weight:600">${esc(r.name)}</span>
     ${cnt[r.code]>1?`<span style="font-size:10.5px;color:var(--up);font-weight:700">리포트 ${cnt[r.code]}건</span>`:""}
     <a target="_blank" rel="noopener" style="color:inherit;text-decoration:underline dotted"
-       href="https://finance.naver.com/research/company_read.naver?nid=${esc(r.nid)}">${esc(r.title)}</a>
+       href="https://stock.naver.com/research/company/${esc(r.nid)}">${esc(r.title)}</a>
     <span style="color:var(--ink-3);font-size:11.5px">· ${esc(r.broker)}</span></div>`;
   const rest = rs.slice(HEAD);
   el.style.display = "";
