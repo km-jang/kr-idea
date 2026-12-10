@@ -7491,9 +7491,7 @@
   "failed": 3,
   "etf_skipped": 128,
   "close_bar": "1530",
-  "failed_codes": [
-   "121800"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-07 실패분 가격 5종목"
   ],
