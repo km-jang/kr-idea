@@ -715,6 +715,8 @@ def ideas_vs_market(hist_dir=None, max_days=30):
         px = {s["code"]: s["price"] for s in d.get("all_stocks") or []
               if s.get("code") and s.get("price")}
         ideas = [s for s in d.get("ideas") or [] if s.get("code") and s.get("price")]
+        ideas = [s for i, s in enumerate(ideas)   # 같은 종목번호는 한 번만 (옛 기록 중복, 2026-12-10)
+                 if s["code"] not in {x["code"] for x in ideas[:i]}]
         days.append((px, ideas))
 
     def excess(i, h):

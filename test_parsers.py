@@ -709,12 +709,13 @@ def test_ideas_vs_market():
     import notify, tempfile
     from pathlib import Path as P
     with tempfile.TemporaryDirectory() as td:
-        # 60종목이 매일 +1%, 5선(코드 0)만 매일 +3% → 매일 시장을 이긴다
+        # 60종목이 매일 +1%, 5선(코드 0·1)만 매일 +3% → 매일 시장을 이긴다
+        # (2026-12-10: 같은 종목 두 줄은 이제 한 번만 세므로 서로 다른 두 종목으로 바꿈)
         for i in range(8):
-            stocks = [{"code": f"{c:06d}", "price": 100 * (1.03 if c == 0 else 1.01) ** i}
+            stocks = [{"code": f"{c:06d}", "price": 100 * (1.03 if c in (0, 1) else 1.01) ** i}
                       for c in range(60)]
-            ideas = [{"code": "000000", "name": "가", "price": stocks[0]["price"],
-                      "sector": "금융"}] * 2
+            ideas = [{"code": f"{c:06d}", "name": "가나"[c], "price": stocks[c]["price"],
+                      "sector": "금융"} for c in (0, 1)]
             P(td, f"2026-09-{i + 1:02d}.json").write_text(
                 json.dumps({"all_stocks": stocks, "ideas": ideas}), encoding="utf-8")
         vm = notify.ideas_vs_market(td)
@@ -3620,6 +3621,54 @@ def test_universe_unchanged_without_dup():
         collect.get_json, collect.time.sleep = orig_get, orig_sleep
     codes = [s["code"] for s in st]
     assert codes == [f"K{i:05d}" for i in range(150)] + [f"Q{i:05d}" for i in range(250)], codes[:3]
+
+
+def _dup_hist(tmp, ndays=7):
+    """옛 기록 흉내: 날마다 전 종목 60개, 5선은 [A, A, B] (12/7처럼 A가 두 칸).
+    A는 날마다 10% 오르고 나머지는 그대로다. A는 실적 태그 growth."""
+    import json as _j
+    from pathlib import Path as _P
+    for i in range(ndays):
+        pa = round(100 * 1.1 ** i, 4)
+        a = {"code": "A00001", "name": "A", "price": pa, "earn": {"tag": "growth"},
+             "score": 99, "mktcap_100m": 99999, "disc_score": 0}
+        b = {"code": "B00002", "name": "B", "price": 100.0, "score": 50,
+             "mktcap_100m": 99999, "disc_score": 0}
+        rest = [{"code": f"C{k:05d}", "name": f"C{k}", "price": 100.0} for k in range(58)]
+        d = {"market_date": f"2026-11-{i + 10:02d}",
+             "indices": {"KOSPI": {"value": 1000.0}},
+             "all_stocks": [a, dict(a), b] + rest,
+             "ideas": [a, dict(a), b],
+             "strategies": {}}
+        (_P(tmp) / f"2026-11-{i + 10:02d}.json").write_text(_j.dumps(d), encoding="utf-8")
+
+
+def test_perf_readers_count_dup_once():
+    """옛 기록에 같은 종목번호가 두 번 있어도 성과는 한 번만 센다 (소유자 결정 2026-12-10).
+    A(+10%)와 B(0%)를 한 번씩 세면 하루 평균 +5%, A를 두 번 세면 +6.67%가 된다.
+    시장 평균은 서로 다른 60종목 기준이라 A의 +10%가 60분의 1로 들어간다."""
+    import tempfile
+    import notify
+    with tempfile.TemporaryDirectory() as tmp:
+        _dup_hist(tmp)
+        # 5선 성적(선정일→오늘)
+        today = [{"code": "A00001", "price": 110.0}, {"code": "B00002", "price": 100.0}]
+        perf = collect.build_performance(tmp, today, {"KOSPI": {"value": 1000.0}}, "2026-12-31")
+        rec = [r for r in perf["records"] if r["date"] == "2026-11-16"][0]
+        assert rec["avg_ret_pct"] == round(((110 / (100 * 1.1 ** 6)) - 1) * 50, 2), rec
+        assert len(rec["ideas"]) == 2, rec["ideas"]
+        # 누적 곡선: 첫날 수익 = (10% + 0%) / 2
+        curve = collect.build_perf_curve(tmp, None)
+        assert abs(curve[1]["port"] - 105.0) < 0.01, curve[:2]
+        # 5선 벤치(다음날 초과수익, 날짜별 한 번)
+        bench = collect.build_ideas_bench(tmp, cfg=dict(collect.CONFIG_BENCH, ideas_days=10))
+        assert bench["n"] >= 1 and abs(bench["avg_pct"] - (5 - 10 / 60)) < 0.01, bench
+        # 실적 태그 통계: 하루에 A 한 번 + B + 나머지 58 = 60건, growth는 A 한 번
+        es = collect.build_earnings_stats(tmp, max_days=1)
+        assert es["base"]["n1"] == 60 and es["growth"]["n1"] == 1, es
+        # 주간 결산의 시장 대비 성적
+        vm = notify.ideas_vs_market(tmp)
+        assert vm and abs(vm["d1"]["avg"] - round(5 - 10 / 60, 2)) < 0.01, vm
 
 
 if __name__ == "__main__":
