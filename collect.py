@@ -126,6 +126,22 @@ def mask_secrets(text):
     return _SECRET_RE.sub(r"\1***", str(text))
 
 
+def uniq_by_code(rows):
+    """같은 종목번호는 처음 한 번만 둔다. 종목번호가 없는 줄은 그대로 둔다.
+    옛 history에는 전 종목·5선에 같은 종목이 두 번 든 날이 있다(2026-10-06~12-09 7일,
+    유니버스 페이지 경계 중복). 성과를 셀 때 그 종목이 두 배로 실리지 않게 읽는 쪽에서 거른다
+    (소유자 결정 2026-12-10, 옛 기록 파일은 고치지 않는다)."""
+    seen, out = set(), []
+    for s in rows or []:
+        c = s.get("code") if isinstance(s, dict) else None
+        if c:
+            if c in seen:
+                continue
+            seen.add(c)
+        out.append(s)
+    return out
+
+
 def get_json(url, retries=3, delay=1.0):
     for i in range(retries):
         try:
@@ -474,7 +490,7 @@ def build_earnings_stats(hist_dir, max_days=60):
 
     for i in range(len(days) - 1):
         px1 = {s.get("code"): s.get("price") for s in days[i + 1].get("all_stocks") or []}
-        for s in days[i].get("all_stocks") or []:
+        for s in uniq_by_code(days[i].get("all_stocks")):
             p0, p1 = s.get("price"), px1.get(s.get("code"))
             if not p0 or not p1:
                 continue
@@ -1666,7 +1682,7 @@ def build_performance(hist_dir, stocks, indices, market_date, max_days=30):
         except Exception:
             continue
         items, rets = [], []
-        for s in d.get("ideas") or []:
+        for s in uniq_by_code(d.get("ideas")):
             p0, p1 = s.get("price"), price_map.get(s.get("code"))
             if p0 and p1:
                 r = round((p1 / p0 - 1) * 100, 2)
@@ -1747,7 +1763,7 @@ def build_perf_curve(hist_dir, data_today, max_days=60):
     curve = [{"d": days[0][0], "port": 100.0, "kospi": 100.0}]
     port, kospi = 100.0, 100.0
     for (d0, prev), (d1, cur) in zip(days, days[1:]):
-        ideas = prev.get("ideas") or []
+        ideas = uniq_by_code(prev.get("ideas"))
         pm = price_map(cur)
         rets = []
         for s in ideas:
@@ -1865,9 +1881,9 @@ def build_strategy_race(hist_dir, today_stub, max_days=60):
             picks = strat.get(k)
             if picks is None and prev.get("all_stocks"):
                 # 나중에 합류한 선수: 그날 기록만으로 그날의 5선을 다시 뽑는다 (미래 값 안 씀)
-                picks = pick_ideas_weighted(prev["all_stocks"], w)
+                picks = pick_ideas_weighted(uniq_by_code(prev["all_stocks"]), w)
             rets = []
-            for s in picks or []:
+            for s in uniq_by_code(picks):
                 p0, p1 = s.get("price"), pm.get(s.get("code"))
                 if p0 and p1:
                     rets.append(p1 / p0 - 1)
@@ -2992,7 +3008,7 @@ def build_ideas_bench(hist_dir, cfg=None, today=None):
                 continue
             px = {s["code"]: s["price"] for s in d.get("all_stocks") or []
                   if s.get("code") and s.get("price")}
-            days.append((px, [s for s in d.get("ideas") or []
+            days.append((px, [s for s in uniq_by_code(d.get("ideas"))
                               if s.get("code") and s.get("price")]))
     except Exception:
         pass
