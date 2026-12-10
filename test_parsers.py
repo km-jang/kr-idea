@@ -3569,6 +3569,59 @@ def test_telegram_errors_hide_bot_token():
     assert "텔레그램 발송 실패" in buf.getvalue() and token not in buf.getvalue(), buf.getvalue()
 
 
+def _fake_market_pages(boundary_dup):
+    """시총 순위 API 흉내. 시장마다 100개씩 페이지를 준다. boundary_dup이면 각 페이지의
+    첫 종목이 앞 페이지의 마지막 종목과 같다 (history 7일의 중복이 모두 99·100, 199·200,
+    299·300번째 경계에서 났다)."""
+    import re as _re
+    def fake(url, retries=3, delay=1.0):
+        mk = "K" if "/KOSPI?" in url else "Q"
+        page = int(_re.search(r"page=(\d+)", url).group(1))
+        start = (page - 1) * 100 - (1 if boundary_dup and page > 1 else 0)
+        items = [{"itemCode": f"{mk}{i:05d}", "stockName": f"{mk}종목{i}",
+                  "closePrice": "1000", "fluctuationsRatio": "1.0",
+                  "marketValue": str(900000 - i)} for i in range(start, start + 100)]
+        return {"stocks": items}
+    return fake
+
+
+def test_universe_dedupes_page_boundary():
+    """유니버스 조립에서 같은 종목번호가 두 번 들어오면 한 번만 남기고, 모자란 한 자리는
+    다음 순위로 채운다. 12/7 사례처럼 겹친 종목이 1등이어도 5선은 서로 다른 5종목이다."""
+    orig_get, orig_sleep = collect.get_json, collect.time.sleep
+    collect.get_json, collect.time.sleep = _fake_market_pages(True), (lambda s: None)
+    try:
+        st = collect.fetch_universe(kospi_n=150, kosdaq_n=250)
+    finally:
+        collect.get_json, collect.time.sleep = orig_get, orig_sleep
+    codes = [s["code"] for s in st]
+    assert len(codes) == len(set(codes)), [c for c in set(codes) if codes.count(c) > 1][:5]
+    assert len(codes) == 400, len(codes)
+    k = [c for c in codes if c.startswith("K")]
+    q = [c for c in codes if c.startswith("Q")]
+    assert len(k) == 150 and len(q) == 250, (len(k), len(q))
+    assert k == [f"K{i:05d}" for i in range(150)], k[95:105]     # 순서는 그대로, 빈자리는 다음 순위
+    # 12/7 흉내: 경계에서 겹친 종목(K00099)이 점수 1등
+    for s in st:
+        s.update(score=10.0, disc_score=0, mktcap_100m=900000)
+    st[99]["score"] = 99.0
+    picks = collect.pick_ideas(st, n=5, min_mktcap_100m=1)
+    pc = [s["code"] for s in picks]
+    assert len(pc) == 5 and len(set(pc)) == 5, pc
+
+
+def test_universe_unchanged_without_dup():
+    """겹침이 없는 날은 결과가 예전과 같다 (순위대로 앞에서 want개)."""
+    orig_get, orig_sleep = collect.get_json, collect.time.sleep
+    collect.get_json, collect.time.sleep = _fake_market_pages(False), (lambda s: None)
+    try:
+        st = collect.fetch_universe(kospi_n=150, kosdaq_n=250)
+    finally:
+        collect.get_json, collect.time.sleep = orig_get, orig_sleep
+    codes = [s["code"] for s in st]
+    assert codes == [f"K{i:05d}" for i in range(150)] + [f"Q{i:05d}" for i in range(250)], codes[:3]
+
+
 if __name__ == "__main__":
     fns =[v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
