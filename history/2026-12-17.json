@@ -7489,9 +7489,7 @@
   "failed": 7,
   "etf_skipped": 127,
   "close_bar": "1530",
-  "failed_codes": [
-   "014820"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-16 실패분 가격 3종목"
   ],
@@ -39880,8 +39878,8 @@
    "code": "014820",
    "name": "동원시스템즈",
    "market": "KOSPI",
-   "price": 21750.0,
-   "change_pct": 0.0,
+   "price": 22050.0,
+   "change_pct": 1.38,
    "mktcap_100m": 6306.0,
    "pbr": 0.72,
    "per": 11.96,
