@@ -2066,8 +2066,8 @@
    "code": "003800",
    "name": "에이스침대",
    "market": "KOSDAQ",
-   "price": 31750.0,
-   "change_pct": 1.76,
+   "price": 31400.0,
+   "change_pct": 0.64,
    "mktcap_100m": 3521.0,
    "pbr": 0.44,
    "per": 6.74,
@@ -7657,13 +7657,7 @@
   "failed": 5,
   "etf_skipped": 126,
   "close_bar": "1530",
-  "failed_codes": [
-   "020560",
-   "0232A0",
-   "003800",
-   "309710",
-   "182400"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-23 실패분 가격 4종목"
   ],
@@ -44568,8 +44562,8 @@
    "code": "003800",
    "name": "에이스침대",
    "market": "KOSDAQ",
-   "price": 31750.0,
-   "change_pct": 1.76,
+   "price": 31400.0,
+   "change_pct": 0.64,
    "mktcap_100m": 3521.0,
    "pbr": 0.44,
    "per": 6.74,
