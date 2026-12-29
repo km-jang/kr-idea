@@ -3680,6 +3680,66 @@ def test_report_link_new_address():
     assert "https://stock.naver.com/research/company/${esc(r.nid)}" in html_text
 
 
+def test_service_worker_keeps_one_latest_copy():
+    """오프라인 저장(sw.js)은 파일마다 최신 정상 응답 하나만 남긴다.
+    주소 뒤 ?t=시각이 매번 달라 방문마다 data.json 사본이 쌓였고, 끊긴 상태에서는
+    가장 오래된 사본이 나왔다 (2026-12-29 확인). node가 없는 곳에서는 건너뛴다."""
+    import shutil, subprocess
+    node = shutil.which("node")
+    if not node:
+        print("SKIP  node 없음: sw.js 동작 시험")
+        return
+    harness = r"""
+const src = require('fs').readFileSync(process.argv[1], 'utf8');
+const stores = new Map(), on = {};
+const open = async n => {
+  if (!stores.has(n)) stores.set(n, new Map());
+  const m = stores.get(n);
+  const find = (req, o) => {
+    const k = typeof req === 'string' ? req : req.url;
+    for (const [u, v] of m)
+      if (o && o.ignoreSearch ? u.split('?')[0] === k.split('?')[0] : u === k) return v;
+  };
+  return { put: async (req, v) => { m.set(typeof req === 'string' ? req : req.url, v); },
+           match: async (req, o) => find(req, o) };
+};
+const caches = {
+  open, keys: async () => [...stores.keys()], delete: async n => stores.delete(n),
+  match: async (req, o) => { for (const n of stores.keys()) { const v = await (await open(n)).match(req, o); if (v) return v; } }
+};
+let next;
+const fetch = async () => { if (!next) throw new Error('offline'); const r = next; return r; };
+const res = (body, ok = true) => ({ body, ok, clone() { return this; } });
+const self = { addEventListener: (t, f) => { on[t] = f; }, skipWaiting() {}, clients: { claim() {} } };
+new Function('self', 'caches', 'location', 'fetch', src)(self, caches, { origin: 'https://x.test' }, fetch);
+const get = async (q, r) => {
+  next = r; let p;
+  on.fetch({ request: { method: 'GET', url: 'https://x.test/app/data.json?t=' + q },
+             respondWith: v => { p = v; }, waitUntil() {} });
+  const out = await p;
+  await new Promise(done => setTimeout(done, 5));
+  return out;
+};
+(async () => {
+  await open('kr-idea-v1'); await open('other-app');
+  let w; on.activate({ waitUntil: v => { w = v; } }); await w;
+  const afterActivate = [...stores.keys()];
+  await get(1, res('v1')); await get(2, res('v2')); await get(3, res('v3'));
+  await get(4, res('error page', false));
+  const offline = await get(5, null);
+  const entries = [...stores].filter(([n]) => n !== 'other-app').reduce((a, [, m]) => a + m.size, 0);
+  console.log(JSON.stringify({ afterActivate, entries, offline: offline && offline.body }));
+})();
+"""
+    r = subprocess.run([node, "-e", harness, str(Path(__file__).parent / "sw.js")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["entries"] == 1, got
+    assert got["offline"] == "v3", got
+    assert got["afterActivate"] == ["other-app"], got
+
+
 if __name__ == "__main__":
     fns =[v for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
