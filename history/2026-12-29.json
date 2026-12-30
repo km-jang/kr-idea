@@ -7594,10 +7594,7 @@
   "failed": 2,
   "etf_skipped": 129,
   "close_bar": "1530",
-  "failed_codes": [
-   "020560",
-   "170920"
-  ],
+  "failed_codes": [],
   "backfill": [
    "2026-12-28 실패분 가격 3종목"
   ],
@@ -42516,8 +42513,8 @@
    "code": "170920",
    "name": "엘티씨",
    "market": "KOSDAQ",
-   "price": 42050.0,
-   "change_pct": 5.52,
+   "price": 45000.0,
+   "change_pct": 12.92,
    "mktcap_100m": 4442.0,
    "pbr": 2.88,
    "per": 16.79,
